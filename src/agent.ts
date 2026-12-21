@@ -15,7 +15,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const API = (process.env.UNITARY_API ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN ?? "";
 const PUBLIC_HOST = process.env.PUBLIC_HOST ?? "127.0.0.1";
@@ -60,11 +60,13 @@ async function benchmark(): Promise<number> {
   if (DRY) return 150 + Math.random() * 10;
   const py = [
     "import torch,time",
-    "n=8192; a=torch.randn(n,n,device='cuda',dtype=torch.float16); b=torch.randn(n,n,device='cuda',dtype=torch.float16)",
-    "for _ in range(3): a@b",
-    "torch.cuda.synchronize(); t=time.time(); it=20",
-    "for _ in range(it): a@b",
-    "torch.cuda.synchronize(); dt=time.time()-t",
+    // Smaller matrices on small cards, so three of them fit with room to spare.
+    "n=8192 if torch.cuda.get_device_properties(0).total_memory>6e9 else 4096",
+    "a=torch.randn(n,n,device='cuda',dtype=torch.float16); b=torch.randn(n,n,device='cuda',dtype=torch.float16)",
+    "a@b; torch.cuda.synchronize(); t=time.time(); it=0",
+    // Up to 20 rounds, but never longer than 60 seconds: old cards are slow at half precision and must still finish.
+    "while it<20 and time.time()-t<60:\n a@b; torch.cuda.synchronize(); it+=1",
+    "dt=time.time()-t",
     "print(2*n**3*it/dt/1e12)",
   ].join("\n");
   const { stdout } = await run("docker", ["run", "--rm", "--gpus", "all", BENCH_IMAGE, "python", "-c", py], { timeout: 600_000 });
@@ -81,7 +83,7 @@ function containerName(assignmentId: string) {
 }
 
 async function startJob(a: Assignment) {
-  const p = a.payload as { image: string; env: Record<string, string>; ports: string[]; sshPublicKey?: string };
+  const p = a.payload as { image: string; env: Record<string, string>; ports: string[]; sshPublicKey?: string; cmd?: string[]; shmGb?: number };
   const name = containerName(a.id);
   const env = { ...p.env, ...(p.sshPublicKey ? { PUBLIC_KEY: p.sshPublicKey } : {}) };
   const args = [
@@ -103,7 +105,10 @@ async function startJob(a: Assignment) {
   if (RUNTIME) args.push("--runtime", RUNTIME);
   for (const [k, v] of Object.entries(env)) args.push("-e", `${k}=${v}`);
   for (const port of p.ports ?? []) args.push("-p", `0:${Number.parseInt(port, 10)}`); // random host port
+  if (p.shmGb) args.push("--shm-size", `${Math.floor(p.shmGb)}g`);
   args.push(p.image);
+  // Arguments for the image's entrypoint. Passed as an argv list, never through a shell.
+  if (Array.isArray(p.cmd)) args.push(...p.cmd.map(String));
 
   if (DRY) {
     running.set(a.id, { container: name, jobId: String(a.job_id) });

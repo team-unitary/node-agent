@@ -1,6 +1,6 @@
 {
   "name": "@unitary/node-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Runs on a supplier's GPU machine: heartbeat, benchmark, and rented jobs in Docker.",
   "private": true,
   "type": "module",
