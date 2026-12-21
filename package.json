@@ -1,0 +1,27 @@
+{
+  "name": "@unitary/node-agent",
+  "version": "0.1.0",
+  "description": "Runs on a supplier's GPU machine: heartbeat, benchmark, and rented jobs in Docker.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "unitary-node": "src/agent.ts"
+  },
+  "scripts": {
+    "start": "node src/agent.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "homepage": "https://unitary.cloud",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/team-unitary/node-agent.git"
+  },
+  "license": "UNLICENSED"
+}
