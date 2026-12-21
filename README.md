@@ -1,5 +1,7 @@
 # Unitary node agent
 
+[![Unitary on HEY Research Lab](https://heyresearch.xyz/api/badge/unitary)](https://heyresearch.xyz/project/unitary?utm_source=badge&utm_medium=readme)
+
 Runs on a GPU machine and connects it to **Unitary**, so other people can rent it and the owner earns for every minute it is used.
 
 The agent is one small TypeScript file with no runtime dependencies. It does three things:
